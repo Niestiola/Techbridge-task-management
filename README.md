@@ -34,15 +34,24 @@ Requirements: a current Node.js installation.
    npm install
    ```
 
-2. Start the API:
+2. Start the combined website and API:
 
    ```powershell
    npm start
    ```
 
-   The API listens at `http://localhost:3000`.
+   Open `http://localhost:3000`. Express serves the frontend and API from the same origin.
 
-3. In a separate terminal, serve the `frontend` folder with a static web server (for example, VS Code Live Server). Open `index.html` through that server rather than directly as a `file://` URL. The dashboard requests the API at `http://localhost:3000/api/tasks`.
+## Deploy online
+
+Push the project to GitHub and create a Node web service on a host such as Render. Use the repository root as the service root, with:
+
+- Build command: `npm install --prefix backend`
+- Start command: `node backend/server.js`
+
+The host provides the public port through `PORT`; the dashboard uses relative API URLs so it calls the API on the same domain as the frontend. After deployment, check the homepage, `/dashboard.html`, and `/api/tasks`.
+
+The task and reset state are saved to JSON files. On hosts with ephemeral filesystems, these changes may be lost after a restart or redeploy; use a persistent disk or database if progress must be durable.
 
 For the API endpoint list, request body, and accepted status values, see [backend/README.md](./backend/README.md).
 
@@ -63,7 +72,7 @@ frontend/
     style.css               Shared design system and page styles
   images/                   Logos and icons
 backend/
-  server.js                 Express REST API
+  server.js                 Express app serving frontend and REST API
   data/tasks.json           Persistent internship task records
   data/course-state.json   Persistent one-time reset lock
   README.md                 API setup and endpoint reference

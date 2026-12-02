@@ -11,7 +11,7 @@ npm install
 npm start
 ```
 
-The API listens at `http://localhost:3000`. CORS is enabled for frontend requests.
+The website and API are served together at `http://localhost:3000`. The Express server serves static files from `../frontend` and uses the hosting provider's `PORT` environment variable when deployed.
 
 ## Endpoints
 

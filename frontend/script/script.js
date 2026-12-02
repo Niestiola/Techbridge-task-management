@@ -208,8 +208,8 @@ if (taskTimeline) {
   if (!document.body.classList.contains('page-dashboard')) return;
 
   // Tasks now come from the backend API instead of being written here.
-  const API_URL = "http://localhost:3000/api/tasks";
-  const COURSE_STATE_URL = "http://localhost:3000/api/course-state";
+  const API_URL = "/api/tasks";
+  const COURSE_STATE_URL = "/api/course-state";
   let tasks = [];
   let resetAvailable = false;
   let resetInProgress = false;

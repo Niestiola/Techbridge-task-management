@@ -5,11 +5,12 @@ const fs = require("fs/promises"); // built in: read/write files
 const path = require("path");      // built in: build safe file paths
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // __dirname = the folder this file lives in, so the path works from anywhere.
 const DATA_FILE = path.join(__dirname, "data", "tasks.json");
 const COURSE_STATE_FILE = path.join(__dirname, "data", "course-state.json");
+const FRONTEND_DIR = path.join(__dirname, "..", "frontend");
 
 // The only statuses the dashboard understands.
 const VALID_STATUSES = ["Completed", "In Progress", "Not Started"];
@@ -145,6 +146,8 @@ app.put("/api/tasks/:id", async (req, res) => {
     res.status(500).json({ error: "Could not update task" });
   }
 });
+
+app.use(express.static(FRONTEND_DIR));
 
 // If no route above matched, answer with JSON (not an HTML error page).
 app.use((req, res) => {
