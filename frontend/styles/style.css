@@ -1487,7 +1487,7 @@ h3,
 
 .filter-grid {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+  grid-template-columns: minmax(220px, 1.4fr) minmax(160px, 1fr) minmax(160px, 1fr) auto;
   gap: 16px;
   align-items: end;
 }
@@ -1511,6 +1511,24 @@ h3,
   color: var(--indigo);
   font: 500 1rem var(--text);
   padding: 10px 42px 10px 12px;
+}
+
+.filter-group input,
+.page-dashboard .task-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--indigo);
+  background: var(--white);
+  font: 500 1rem var(--text);
+}
+
+.filter-group input:focus-visible,
+.page-dashboard .task-search input:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
 }
 
 .reset-button {
@@ -1571,32 +1589,9 @@ h3,
 .challenge-grid[hidden] {
   display: none;
 }
-/* Modal */
-
-.challenge-dialog {
-  width: min(760px, 90vw);
-  max-height: 90vh;
-  border: none;
-  border-radius: 32px;
-  padding: 0;
-  margin: auto;
-}
-
-.challenge-dialog[open] {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-}
-
-.challenge-dialog::backdrop {
-  background: rgba(45, 34, 103, 0.7);
-  backdrop-filter: blur(4px);
-}
-/* <!-- Modal --> */
 .challenge-card {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   gap: 14px;
   min-height: 310px;
   cursor: pointer;
@@ -1710,6 +1705,7 @@ h3,
 .challenge-dialog {
   width: min(680px, calc(100% - 32px));
   max-height: calc(100vh - 48px);
+  margin: auto;
   border: 0;
   border-radius: var(--radius);
   padding: 0;
@@ -1784,6 +1780,10 @@ h3,
 */
 @media (max-width: 980px) {
   .challenge-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -3050,6 +3050,33 @@ h3,
   font-size: 0.9rem;
 }
 
+.page-dashboard .progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 14px;
+}
+
+.page-dashboard .progress-actions .text-button {
+  margin-top: 0;
+}
+
+.page-dashboard .progress-actions .text-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.page-dashboard .progress-actions .text-button:disabled:hover {
+  border-color: var(--line);
+  background: #fff;
+}
+
+.page-dashboard .progress-actions p {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
 .page-dashboard .text-link {
   flex: 0 0 auto;
   color: var(--green-text);
@@ -3062,6 +3089,17 @@ h3,
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 24px;
+}
+
+.page-dashboard .task-search {
+  display: grid;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.page-dashboard .task-search label {
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .page-dashboard .filter-button,
@@ -3440,6 +3478,18 @@ h3,
   cursor: default;
 }
 
+.page-dashboard .reset-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.page-dashboard .reset-dialog-actions .text-button {
+  margin-top: 0;
+}
+
 .page-dashboard [hidden] {
   display: none !important;
 }
@@ -3510,6 +3560,10 @@ h3,
 
   .page-dashboard .task-filters {
     gap: 6px;
+  }
+
+  .page-dashboard .task-search {
+    margin-top: 14px;
   }
 
   .page-dashboard .filter-button {

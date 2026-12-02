@@ -84,6 +84,7 @@ const challenges = [
 const challengeGrid = document.querySelector("#challenge-grid");
 const trackFilter = document.querySelector("#track-filter");
 const difficultyFilter = document.querySelector("#difficulty-filter");
+const challengeSearch = document.querySelector("#challenge-search");
 const resetFilters = document.querySelector("#reset-filters");
 const resultsStatus = document.querySelector("#results-status");
 const challengeCount = document.querySelector("#challenge-count");
@@ -120,6 +121,9 @@ function createChallengeCard(challenge) {
 
   const description = document.createElement("p");
   description.textContent = challenge.shortDescription;
+  const outcome = document.createElement("p");
+  outcome.className = "challenge-outcome";
+  outcome.textContent = `Outcome: ${challenge.expectedOutcome}`;
 
   const button = document.createElement("button");
   button.className = "view-challenge";
@@ -135,7 +139,7 @@ function createChallengeCard(challenge) {
   });
 
   meta.append(track, difficulty);
-  card.append(meta, title, description, button);
+  card.append(meta, title, description, outcome, button);
   return card;
 }
 
@@ -186,11 +190,22 @@ function openChallenge(challenge) {
 function renderChallenges() {
   const selectedTrack = trackFilter.value;
   const selectedDifficulty = difficultyFilter.value;
+  const query = challengeSearch.value.trim().toLocaleLowerCase();
 
   const filteredChallenges = challenges.filter((challenge) => {
     const trackMatches = selectedTrack === "All" || challenge.track === selectedTrack;
     const difficultyMatches = selectedDifficulty === "All" || challenge.difficulty === selectedDifficulty;
-    return trackMatches && difficultyMatches;
+    const searchableText = [
+      challenge.challengeName,
+      challenge.track,
+      challenge.difficulty,
+      challenge.shortDescription,
+      challenge.expectedOutcome,
+      challenge.objective,
+      ...challenge.requiredSkills,
+      ...challenge.recommendedTools,
+    ].join(" ").toLocaleLowerCase();
+    return trackMatches && difficultyMatches && (!query || searchableText.includes(query));
   });
 
   const cards = filteredChallenges.map((challenge, index) => {
@@ -204,10 +219,10 @@ function renderChallenges() {
   challengeCount.textContent = String(filteredChallenges.length);
   noResults.hidden = filteredChallenges.length !== 0;
   noResultsTitle.textContent = challenges.length
-    ? "No challenges match these filters"
+    ? "No matching results found"
     : "No challenges yet";
   noResultsMessage.textContent = challenges.length
-    ? "Try another track or difficulty, or clear the filters to see every challenge."
+    ? "Try a different search or filter, or reset them to see every challenge."
     : "New challenges will show up here when they’re available.";
   emptyResetFilters.hidden = challenges.length === 0;
 
@@ -234,6 +249,7 @@ function renderChallenges() {
 function resetChallengeFilters() {
   trackFilter.value = "All";
   difficultyFilter.value = "All";
+  challengeSearch.value = "";
   renderChallenges();
   trackFilter.focus();
 }
@@ -241,6 +257,7 @@ function resetChallengeFilters() {
 // Select controls trigger live filtering while reset returns the full list.
 trackFilter.addEventListener("change", renderChallenges);
 difficultyFilter.addEventListener("change", renderChallenges);
+challengeSearch.addEventListener("input", renderChallenges);
 resetFilters.addEventListener("click", resetChallengeFilters);
 emptyResetFilters.addEventListener("click", resetChallengeFilters);
 

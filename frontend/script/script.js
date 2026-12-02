@@ -209,7 +209,10 @@ if (taskTimeline) {
 
   // Tasks now come from the backend API instead of being written here.
   const API_URL = "http://localhost:3000/api/tasks";
+  const COURSE_STATE_URL = "http://localhost:3000/api/course-state";
   let tasks = [];
+  let resetAvailable = false;
+  let resetInProgress = false;
 
 const technologyData = {
   "Next.js": {
@@ -251,12 +254,19 @@ const emptyTasksTitle = document.querySelector("#empty-tasks-title");
 const emptyTasksMessage = document.querySelector("#empty-tasks-message");
 const resetTaskFilter = document.querySelector("#reset-task-filter");
 const retryEmptyTasks = document.querySelector("#retry-empty-tasks");
+const taskSearch = document.querySelector("#task-search");
 const progressTrack = document.querySelector("#progress-track");
 const progressFill = document.querySelector("#progress-fill");
 const progressPercentage = document.querySelector("#progress-percentage");
 const completedCount = document.querySelector("#completed-count");
 const remainingCount = document.querySelector("#remaining-count");
 const totalCount = document.querySelector("#total-count");
+const resetProgressButton = document.querySelector("#reset-progress-button");
+const resetProgressHelp = document.querySelector("#reset-progress-help");
+const resetProgressDialog = document.querySelector("#reset-progress-dialog");
+const closeResetDialog = document.querySelector("#close-reset-dialog");
+const cancelResetProgress = document.querySelector("#cancel-reset-progress");
+const confirmResetProgress = document.querySelector("#confirm-reset-progress");
 const filterButtons = document.querySelectorAll(".filter-button");
 const taskDialog = document.querySelector("#task-dialog");
 const dialogTaskNumber = document.querySelector("#dialog-task-number");
@@ -286,6 +296,7 @@ const nextMilestone = document.querySelector("#next-milestone");
 let activeFilter = "All";
 let activeTask = null;
 let activeTechnology = "Next.js";
+let taskQuery = "";
 let taskRenderVersion = 0;
 let taskDataAvailable = false;
 const numberFormatter = new Intl.NumberFormat();
@@ -295,9 +306,29 @@ const dateFormatter = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
 });
 
+function isValidTaskList(data) {
+  return Array.isArray(data) && data.every((task) =>
+    task &&
+    Number.isInteger(task.id) &&
+    Number.isInteger(task.day) &&
+    typeof task.title === "string" &&
+    typeof task.description === "string" &&
+    ["Completed", "In Progress", "Not Started"].includes(task.status)
+  );
+}
+
 // Backend uses "id"; the dashboard uses "number". Convert in one place.
 function toDashboardTask(apiTask) {
   return { ...apiTask, number: apiTask.id };
+}
+
+function renderProgressReset() {
+  resetProgressButton.disabled = !taskDataAvailable || !resetAvailable || resetInProgress;
+  resetProgressHelp.textContent = !taskDataAvailable
+    ? "Reset is unavailable until task data loads."
+    : resetAvailable
+      ? "Available until you start a task."
+      : "Course started. Progress can no longer be reset.";
 }
 
 function setBackendStatus(isOnline) {
@@ -358,6 +389,8 @@ async function loadTasks() {
   taskLoading.hidden = false;
   taskError.hidden = true;
   emptyTasks.hidden = true;
+  resetProgressButton.disabled = true;
+  resetProgressHelp.textContent = "Checking whether a reset is available…";
   statsPanel.setAttribute("aria-busy", "true");
   statusStats.hidden = false;
   statsEmpty.hidden = true;
@@ -373,33 +406,34 @@ async function loadTasks() {
   taskResults.textContent = "";
 
   try {
-    const response = await fetch(API_URL);
-    if (!response.ok) {
+    const [response, courseStateResponse] = await Promise.all([
+      fetch(API_URL),
+      fetch(COURSE_STATE_URL),
+    ]);
+    if (!response.ok || !courseStateResponse.ok) {
       throw new Error("The task service returned an unsuccessful response.");
     }
 
     const data = await response.json();
-    if (!Array.isArray(data) || !data.every((task) =>
-      task &&
-      Number.isInteger(task.id) &&
-      Number.isInteger(task.day) &&
-      typeof task.title === "string" &&
-      typeof task.description === "string" &&
-      ["Completed", "In Progress", "Not Started"].includes(task.status)
-    )) {
+    const courseState = await courseStateResponse.json();
+    if (!isValidTaskList(data) || !courseState || typeof courseState.resetAvailable !== "boolean") {
       throw new Error("The task service returned an unexpected response.");
     }
 
     tasks = data.map(toDashboardTask);
+    resetAvailable = courseState.resetAvailable;
     taskDataAvailable = true;
     setBackendStatus(true);
     updateProgress();
     renderStats();
     renderTasks();
+    renderProgressReset();
   } catch {
     tasks = [];
+    resetAvailable = false;
     taskDataAvailable = false;
     setBackendStatus(false);
+    renderProgressReset();
     taskError.hidden = false;
     taskErrorMessage.textContent = navigator.onLine
       ? "The task service could not be reached. Please try again in a moment."
@@ -410,6 +444,59 @@ async function loadTasks() {
     statsPanel.setAttribute("aria-busy", "false");
     document.querySelector(".progress-stats").setAttribute("aria-busy", "false");
     taskLoading.hidden = true;
+  }
+}
+
+async function resetCourseProgress() {
+  if (!resetAvailable || resetInProgress) {
+    return;
+  }
+
+  resetInProgress = true;
+  renderProgressReset();
+  confirmResetProgress.disabled = true;
+
+  try {
+    const response = await fetch(`${API_URL}/reset`, { method: "POST" });
+    const data = await response.json();
+
+    if (response.status === 409) {
+      resetAvailable = false;
+      await loadTasks();
+      notify.warning(data.error || "Course progress can no longer be reset.");
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error("The task service could not reset course progress.");
+    }
+    if (!isValidTaskList(data.tasks) || typeof data.resetAvailable !== "boolean") {
+      throw new Error("The task service returned an unexpected reset response.");
+    }
+
+    tasks = data.tasks.map(toDashboardTask);
+    resetAvailable = data.resetAvailable;
+    taskDataAvailable = true;
+    activeFilter = "All";
+    taskQuery = "";
+    taskSearch.value = "";
+    filterButtons.forEach((filter) => {
+      filter.setAttribute("aria-pressed", String(filter.dataset.status === "All"));
+    });
+
+    setBackendStatus(true);
+    updateProgress();
+    renderStats();
+    renderTasks();
+    notify.success("Course progress reset. You can start again with Task 1.");
+  } catch {
+    notify.error(navigator.onLine
+      ? "We couldn’t reset course progress. Please try again."
+      : "You’re offline. Reconnect before resetting course progress.");
+  } finally {
+    resetInProgress = false;
+    confirmResetProgress.disabled = false;
+    renderProgressReset();
   }
 }
 
@@ -449,9 +536,13 @@ function createTaskCard(task) {
   const completeButton = document.createElement("button");
   completeButton.type = "button";
   completeButton.className = "complete-task";
-  completeButton.textContent = task.status === "Completed" ? "Completed" : "Mark As Completed";
+  completeButton.textContent = task.status === "Completed"
+    ? "Completed"
+    : task.status === "Not Started"
+      ? "Start Task"
+      : "Mark As Completed";
   completeButton.disabled = task.status === "Completed";
-  completeButton.addEventListener("click", () => completeTask(task, completeButton));
+  completeButton.addEventListener("click", () => updateTask(task, completeButton));
   actions.append(viewButton, completeButton);
 
   card.append(number, copy, actions);
@@ -459,7 +550,14 @@ function createTaskCard(task) {
 }
 
 function renderTasks() {
-  const filteredTasks = tasks.filter((task) => activeFilter === "All" || task.status === activeFilter);
+  const query = taskQuery.trim().toLocaleLowerCase();
+  const filteredTasks = tasks.filter((task) => {
+    const matchesStatus = activeFilter === "All" || task.status === activeFilter;
+    const searchableText = [task.number, task.title, task.description, task.status, task.day]
+      .join(" ")
+      .toLocaleLowerCase();
+    return matchesStatus && (!query || searchableText.includes(query));
+  });
   const cards = filteredTasks.map((task, index) => {
     const card = createTaskCard(task);
     card.style.setProperty("--item-index", index);
@@ -488,11 +586,17 @@ function renderTasks() {
   const isEmpty = !tasks.length || !filteredTasks.length;
   emptyTasks.hidden = !isEmpty;
   const noData = tasks.length === 0;
-  emptyTasksTitle.textContent = noData ? "No tasks yet" : "No tasks match this status";
+  emptyTasksTitle.textContent = noData
+    ? "No tasks yet"
+    : query
+      ? "No matching results found"
+      : "No tasks match this status";
   emptyTasksMessage.textContent = noData
     ? "Your tasks will appear here when they’re available."
-    : "Choose another status or show all tasks to see your full tracker.";
-  resetTaskFilter.hidden = noData || activeFilter === "All";
+    : query
+      ? "Try a different task name or keyword, or clear the search and filters."
+      : "Choose another status or show all tasks to see your full tracker.";
+  resetTaskFilter.hidden = noData || (activeFilter === "All" && !query);
   retryEmptyTasks.hidden = !noData;
 
   document.querySelectorAll("[data-filter-count]").forEach((count) => {
@@ -500,6 +604,22 @@ function renderTasks() {
     const matching = status === "All" ? tasks : tasks.filter((task) => task.status === status);
     count.textContent = String(matching.length);
   });
+}
+
+function updateTask(task, trigger) {
+  const nextStatus = task.status === "Not Started" ? "In Progress" : "Completed";
+  updateTaskStatus(task, nextStatus, trigger);
+}
+
+function resetTaskSearchAndFilters() {
+  activeFilter = "All";
+  taskQuery = "";
+  taskSearch.value = "";
+  filterButtons.forEach((filter) => {
+    filter.setAttribute("aria-pressed", String(filter.dataset.status === "All"));
+  });
+  renderTasks();
+  taskSearch.focus();
 }
 
 function updateProgress() {
@@ -543,7 +663,11 @@ function showTaskDialog(task) {
   dialogStatus.textContent = task.status;
   dialogDescription.textContent = task.description;
   dialogDay.textContent = `Suggested milestone: Day ${task.day} of your 30-day internship`;
-  dialogAction.textContent = task.status === "Completed" ? "Completed" : "Mark As Completed";
+  dialogAction.textContent = task.status === "Completed"
+    ? "Completed"
+    : task.status === "Not Started"
+      ? "Start Task"
+      : "Mark As Completed";
   dialogAction.disabled = task.status === "Completed";
   if (!taskDialog.open) {
     taskDialog.showModal();
@@ -569,7 +693,7 @@ async function openTask(task) {
 }
 
 // PUT /api/tasks/:id with the new status.
-async function completeTask(task, trigger = dialogAction) {
+async function updateTaskStatus(task, nextStatus, trigger) {
   if (task.status === "Completed") {
     return;
   }
@@ -580,7 +704,7 @@ async function completeTask(task, trigger = dialogAction) {
     const response = await fetch(`${API_URL}/${task.number}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "Completed" }),
+      body: JSON.stringify({ status: nextStatus }),
     });
 
     if (!response.ok) {
@@ -596,10 +720,12 @@ async function completeTask(task, trigger = dialogAction) {
     tasks[index] = updated;
 
     setBackendStatus(true);
+    resetAvailable = false;
+    renderProgressReset();
     updateProgress();
     renderStats();
     renderTasks();
-    notify.success("Task marked as complete.");
+    notify.success(nextStatus === "Completed" ? "Task marked as complete." : "Task started.");
 
     // If the dialog is open for this task, refresh it.
     if (activeTask && activeTask.number === updated.number && taskDialog.open) {
@@ -681,6 +807,11 @@ filterButtons.forEach((button) => {
     });
     renderTasks();
   });
+
+  taskSearch.addEventListener("input", () => {
+    taskQuery = taskSearch.value;
+    renderTasks();
+  });
 });
 
 ["Next.js", "Vue.js", "Angular", "Backend Development"].forEach((technology) => {
@@ -689,7 +820,7 @@ filterButtons.forEach((button) => {
 
 dialogAction.addEventListener("click", () => {
   if (activeTask) {
-    completeTask(activeTask, dialogAction);
+    updateTask(activeTask, dialogAction);
   }
 });
 
@@ -700,16 +831,27 @@ taskDialog.addEventListener("click", (event) => {
   }
 });
 
+resetProgressButton.addEventListener("click", () => {
+  if (resetAvailable && !resetInProgress) {
+    resetProgressDialog.showModal();
+  }
+});
+closeResetDialog.addEventListener("click", () => resetProgressDialog.close());
+cancelResetProgress.addEventListener("click", () => resetProgressDialog.close());
+confirmResetProgress.addEventListener("click", () => {
+  resetProgressDialog.close();
+  resetCourseProgress();
+});
+resetProgressDialog.addEventListener("click", (event) => {
+  if (event.target === resetProgressDialog) {
+    resetProgressDialog.close();
+  }
+});
+
 retryButton.addEventListener("click", loadTasks);
 retryEmptyTasks.addEventListener("click", loadTasks);
 resetTaskFilter.addEventListener("click", () => {
-  const allFilter = document.querySelector('.filter-button[data-status="All"]');
-  activeFilter = "All";
-  filterButtons.forEach((filter) => {
-    filter.setAttribute("aria-pressed", String(filter === allFilter));
-  });
-  renderTasks();
-  allFilter.focus();
+  resetTaskSearchAndFilters();
 });
 
 loadTasks();

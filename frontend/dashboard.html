@@ -95,6 +95,12 @@
           <div><strong id="remaining-count">—</strong><span>Remaining</span></div>
           <div><strong id="total-count">—</strong><span>Total tasks</span></div>
         </div>
+        <div class="progress-actions">
+          <button class="text-button" id="reset-progress-button" type="button" disabled>
+            Reset course progress
+          </button>
+          <p id="reset-progress-help" role="status">Checking whether a reset is available…</p>
+        </div>
       </section>
 
       <section class="stats-panel" aria-labelledby="stats-title" aria-busy="true">
@@ -147,6 +153,11 @@
           <button class="filter-button" type="button" data-status="Not Started" aria-pressed="false">Not Started
             <span data-filter-count="Not Started">5</span></button>
         </div>
+        <div class="task-search">
+          <label for="task-search">Search your tasks</label>
+          <input id="task-search" type="search" placeholder="Try a task name or keyword"
+            autocomplete="off" />
+        </div>
         <p class="task-results" id="task-results" aria-live="polite">Showing 8 tasks</p>
         <p class="backend-status">Status: <strong id="backend-status" data-state="checking">Checking...</strong>
         </p>
@@ -161,7 +172,7 @@
           <span class="empty-icon" aria-hidden="true">🗂️</span>
           <h3 id="empty-tasks-title">No tasks yet</h3>
           <p id="empty-tasks-message">Your tasks will appear here when they’re available.</p>
-          <button class="text-button" id="reset-task-filter" type="button" hidden>Show all tasks</button>
+          <button class="text-button" id="reset-task-filter" type="button" hidden>Clear search and filters</button>
           <button class="text-button" id="retry-empty-tasks" type="button" hidden>Reload tasks</button>
         </div>
       </section>
@@ -216,6 +227,25 @@
     <p class="dialog-description" id="dialog-description"></p>
     <p class="dialog-day" id="dialog-day"></p>
     <button class="btn dialog-action" id="dialog-action" type="button">Mark As Completed</button>
+  </dialog>
+
+  <dialog class="task-dialog reset-dialog" id="reset-progress-dialog" aria-labelledby="reset-dialog-title"
+    aria-describedby="reset-dialog-description">
+    <div class="dialog-top">
+      <p class="eyebrow">Course progress</p>
+      <button class="dialog-close" id="close-reset-dialog" type="button" aria-label="Close reset confirmation">
+        &times;
+      </button>
+    </div>
+    <h2 id="reset-dialog-title">Start the course again?</h2>
+    <p class="dialog-description" id="reset-dialog-description">
+      This will set every task back to Not Started. You can only reset before you start learning; after you start a
+      task, this reset will be locked.
+    </p>
+    <div class="reset-dialog-actions">
+      <button class="text-button" id="cancel-reset-progress" type="button">Keep my progress</button>
+      <button class="btn" id="confirm-reset-progress" type="button">Reset progress</button>
+    </div>
   </dialog>
 
   <footer class="site-footer" id="contact">

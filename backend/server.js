@@ -9,6 +9,7 @@ const PORT = 3000;
 
 // __dirname = the folder this file lives in, so the path works from anywhere.
 const DATA_FILE = path.join(__dirname, "data", "tasks.json");
+const COURSE_STATE_FILE = path.join(__dirname, "data", "course-state.json");
 
 // The only statuses the dashboard understands.
 const VALID_STATUSES = ["Completed", "In Progress", "Not Started"];
@@ -21,6 +22,21 @@ app.use(express.json());  // parse JSON bodies into req.body
 async function readTasks() {
   const fileText = await fs.readFile(DATA_FILE, "utf-8");
   return JSON.parse(fileText);
+}
+
+async function readCourseState() {
+  const fileText = await fs.readFile(COURSE_STATE_FILE, "utf-8");
+  const state = JSON.parse(fileText);
+
+  if (!state || typeof state.resetAvailable !== "boolean") {
+    throw new Error("Course state data is invalid.");
+  }
+
+  return state;
+}
+
+async function writeCourseState(state) {
+  await fs.writeFile(COURSE_STATE_FILE, JSON.stringify(state, null, 2));
 }
 
 // GET /api/tasks/:id -> return a single task
@@ -62,6 +78,35 @@ app.get("/api/tasks", async (req, res) => {
   }
 });
 
+app.get("/api/course-state", async (req, res) => {
+  try {
+    res.json(await readCourseState());
+  } catch (error) {
+    console.error("Failed to read course state:", error);
+    res.status(500).json({ error: "Could not read course state" });
+  }
+});
+
+app.post("/api/tasks/reset", async (req, res) => {
+  try {
+    const state = await readCourseState();
+    if (!state.resetAvailable) {
+      return res.status(409).json({
+        error: "Course progress can no longer be reset after learning begins.",
+      });
+    }
+
+    const tasks = await readTasks();
+    const resetTasks = tasks.map((task) => ({ ...task, status: "Not Started" }));
+    await writeTasks(resetTasks);
+
+    res.json({ tasks: resetTasks, resetAvailable: true });
+  } catch (error) {
+    console.error("Failed to reset course progress:", error);
+    res.status(500).json({ error: "Could not reset course progress" });
+  }
+});
+
 // PUT /api/tasks/:id -> update a task's status
 app.put("/api/tasks/:id", async (req, res) => {
   try {
@@ -84,6 +129,11 @@ app.put("/api/tasks/:id", async (req, res) => {
 
     if (!task) {
       return res.status(404).json({ error: `Task ${id} not found` });
+    }
+
+    const courseState = await readCourseState();
+    if (task.status !== status && courseState.resetAvailable) {
+      await writeCourseState({ resetAvailable: false });
     }
 
     task.status = status;      // change it in the array

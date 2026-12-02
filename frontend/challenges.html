@@ -85,6 +85,11 @@
     <section class="challenge-tools" aria-labelledby="filter-title">
       <h2 id="filter-title" class="filter-title">Find a challenge</h2>
       <div class="filter-grid">
+        <div class="filter-group filter-search">
+          <label for="challenge-search">Search challenges</label>
+          <input id="challenge-search" type="search" placeholder="Try JavaScript or SQL"
+            autocomplete="off" />
+        </div>
         <div class="filter-group">
           <label for="track-filter">Track</label>
           <select id="track-filter">
@@ -116,7 +121,7 @@
       <div class="challenge-grid" id="challenge-grid"></div>
       <div class="no-results" id="no-results" hidden>
         <span class="empty-icon" aria-hidden="true">🔎</span>
-        <h3 id="no-results-title">No challenges match these filters</h3>
+        <h3 id="no-results-title">No matching results found</h3>
         <p id="no-results-message">Try another track or difficulty, or clear the filters to see every challenge.</p>
         <button class="reset-button" id="empty-reset-filters" type="button">Clear filters</button>
       </div>
